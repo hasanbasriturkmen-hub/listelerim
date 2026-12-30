@@ -4,7 +4,7 @@ if(!location.pathname.endsWith("/")&&!/\.html$/.test(location.pathname))return l
 const el=(t,o={},...c)=>{const e=Object.assign(document.createElement(t),o);e.append(...c);return e};
 // In a browser tab it shows nothing and keeps nothing: only the home screen icon opens the app. Expenses not yet sent are left alone.
 if(!(navigator.standalone||matchMedia("(display-mode:standalone)").matches)){
-  try{for(const x of Object.keys(localStorage))if(!x.startsWith("listelerim")&&!(x==="bekleyen"&&al(x)!=="[]"))localStorage.removeItem(x)}catch{}
+  try{for(const x of Object.keys(localStorage))if(!/^(listelerim|keyfim)/.test(x)&&!(x==="bekleyen"&&al(x)!=="[]"))localStorage.removeItem(x)}catch{}
   navigator.serviceWorker?.getRegistrations().then(l=>l.filter(r=>new URL(r.scope).pathname==="/duzenim/").forEach(r=>r.unregister())).catch(()=>{});
   self.caches?.keys().then(l=>l.filter(x=>x.startsWith("duzenim-")).forEach(x=>caches.delete(x))).catch(()=>{});
   K.replaceChildren(el("h1",{textContent:"Düzenim"}),el("p",{textContent:"Tarayıcıda açılmaz. Ana ekrandaki simgesinden aç. Simge yoksa Paylaş'a, sonra Ana Ekrana Ekle'ye bas."}));K.hidden=false;return}

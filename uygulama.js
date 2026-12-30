@@ -7,13 +7,25 @@ const sure=(p,ms,code)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no({c
 
 // ---- KÖPRÜ: how rows reach Notion. A row is {id,p:{column:value}}; checkbox -> bool, number -> number, the rest -> text.
 // errors are thrown as {code}: ag (no network, keep), izin (sign-in needed, keep), yok (row gone), ret (refused)
+// finds the settings table. Notion's search lags behind a new permission, so the pages the key sees are walked too. g(path, body) -> json
+const ayarBul=async g=>{const AD="Listelerim uygulama ayarları",mt=a=>(a||[]).map(t=>t.plain_text).join("").trim(),uy=q=>mt(q.title)===AD&&!q.in_trash;
+  let r=await g("search",{query:AD,filter:{property:"object",value:"data_source"},page_size:20}),d=r.results.find(uy);if(d)return{id:d.id};
+  const hep=[];let cur;for(let i=0;i<3;i++){r=await g("search",{page_size:100,...(cur?{start_cursor:cur}:{})});hep.push(...r.results.filter(q=>!q.in_trash));if(!r.has_more)break;cur=r.next_cursor}
+  d=hep.find(q=>q.object==="data_source"&&uy(q));if(d)return{id:d.id};
+  const ad=q=>mt(q.title||Object.values(q.properties||{}).find(x=>x.type==="title")?.title),no=new Set(hep.map(q=>q.id));
+  let n=0;const gez=async(id,k)=>{let c;do{if(++n>25)return;const b=await g("blocks/"+id+"/children?page_size=100"+(c?"&start_cursor="+c:""));for(const x of b.results){
+      if(x.type==="child_database"){try{const s=(await g("databases/"+x.id)).data_sources?.find(q=>(q.name||"").trim()===AD);if(s)return s.id}catch(e){if(e!=="yok"&&e?.code!=="yok")throw e}}
+      else if(k&&(x.type==="child_page"||x.has_children)){const s=await gez(x.id,k-1);if(s)return s}}c=b.has_more?b.next_cursor:null}while(c)};
+  for(const q of hep.filter(q=>q.object==="page"&&/^(Check List|Uygulamada açtığım)/.test(ad(q)))){const s=await gez(q.id,3);if(s)return{id:s}}
+  const p=q=>q.parent||{};return{gor:[...new Set(hep.filter(q=>q.object==="page"&&!["page_id","data_source_id","database_id","block_id"].some(k=>no.has(p(q)[k]))).map(ad).filter(Boolean))].slice(0,6)}};
+const gorYazi=a=>a.length?"Anahtar doğru. Şu an yalnız şunları görüyor: "+a.join(", ")+". “Check Listlerim” sayfası eksik, Notion'da onu da seçip kaydet. Bu ekran açık kalsın, kendisi yeniden bakıyor.":"Anahtar doğru ama hiçbir sayfayı göremiyor. Notion'da “Check Listlerim” sayfasını seçip kaydet. Bu ekran açık kalsın, kendisi yeniden bakıyor.";
 
 const kopru=(()=>{
   const AN="listelerim-anahtar",tip={};let an="";try{an=localStorage.getItem(AN)||""}catch{}
   const cagir=async(yol,o={})=>{let r;const dur=new AbortController,z=setTimeout(()=>dur.abort(),25000);
     try{r=await fetch("https://api.notion.com/v1/"+yol,{method:o.m||"GET",signal:dur.signal,credentials:"omit",cache:"no-store",headers:{Authorization:"Bearer "+(o.an||an),"Notion-Version":"2025-09-03",...(o.b?{"Content-Type":"application/json"}:{})},body:o.b&&JSON.stringify(o.b)});const j=await r.json().catch(()=>({}));if(r.ok)return j}
     catch{throw{code:"ag"}}finally{clearTimeout(z)}
-    throw{code:r.status===401||r.status===403?"izin":r.status===404?"yok":r.status===429||r.status>=500||r.status===409?"ag":"ret",bekle:+r.headers.get("retry-after")||0}};
+    throw{code:r.status===401?"izin":r.status===403?"yetki":r.status===404?"yok":r.status===429||r.status>=500||r.status===409?"ag":"ret",bekle:+r.headers.get("retry-after")||0}};
   const metin=a=>(a||[]).map(t=>t.plain_text).join("").trim();
   const al=x=>x.type==="title"||x.type==="rich_text"?metin(x[x.type]):x.type==="select"||x.type==="status"?x[x.type]?.name||"":x.type==="checkbox"||x.type==="number"?x[x.type]:undefined;
   const parca=s=>{const o=[];for(let i=0;i<s.length;i+=1900)o.push({text:{content:s.slice(i,i+1900)}});return o};
@@ -21,7 +33,7 @@ const kopru=(()=>{
   const ver=async(src,p)=>{const t=await tur(src),o={};for(const k in p){const y=t[k],x=p[k];if(y)o[k]={[y]:y==="title"||y==="rich_text"?parca(String(x??"")):y==="select"||y==="status"?(x?{name:x}:null):y==="checkbox"?!!x:x??null}}return o};
   const duz=id=>id.replace(/-/g,"");
   return{
-    bul:async a=>{const r=await cagir("search",{m:"POST",an:a,b:{query:"Listelerim uygulama ayarları",filter:{property:"object",value:"data_source"},page_size:20}}),d=r.results.find(q=>metin(q.title)==="Listelerim uygulama ayarları"&&!q.in_trash);if(!d)throw{code:"paylas"};return{src:d.id}},
+    bul:async a=>{const r=await ayarBul((yol,b)=>cagir(yol,{m:b?"POST":"GET",an:a,b}));if(!r.id)throw{code:"paylas",gor:r.gor};return{src:r.id}},
     oku:async a=>{const out=[];let cur;do{const p=await cagir("data_sources/"+a.src+"/query",{m:"POST",b:{page_size:100,sorts:[{timestamp:"created_time",direction:"ascending"}],...(cur?{start_cursor:cur}:{})}});out.push(...p.results);cur=p.has_more?p.next_cursor:null}while(cur);
       return out.filter(r=>r.properties&&!r.in_trash).map(r=>({id:duz(r.id),p:Object.fromEntries(Object.entries(r.properties).map(([k,x])=>[k,al(x)]).filter(q=>q[1]!==undefined))}))},
     ekle:async(src,p)=>duz((await cagir("pages",{m:"POST",b:{parent:{type:"data_source_id",data_source_id:src},properties:await ver(src,p)}})).id),
@@ -108,7 +120,7 @@ const nav=(...b)=>{b=b.filter(x=>x);$("nav").replaceChildren(...b);$("nav").hidd
 const git=h=>{if(location.hash.slice(1)===h)yol();else location.hash=h||"ana"};
 const simge=(l,s=22)=>el("span",{cls:"x"},ic(l.ik,s));
 const durumK=()=>el("div",{cls:"du",id:"du"}),durumU=()=>el("div",{cls:"du",id:"duu",style:"margin:-6px 4px 12px",aria:{role:"status"}});
-const HATA={ag:"İnternet yok ya da Notion yanıt vermiyor.",izin:"Notion anahtarın kabul edilmedi.",paylas:"Listelerin bu anahtarla görünmüyor."};
+const HATA={ag:"İnternet yok ya da Notion yanıt vermiyor.",izin:"Notion anahtarın kabul edilmedi.",yetki:"Notion bağlantısının izinleri eksik.",paylas:"Listelerin bu anahtarla görünmüyor."};
 const durumYaz=()=>{const n=S.k.length,ag=!!(navigator.onLine===false||hata);for(const d of[$("du"),$("duu")]){if(!d)continue;const u=d.id==="duu";d.hidden=u?!ag:ag&&!!$("duu")||E.ad==="liste";if(d.hidden){d.dataset.t="";d.replaceChildren();continue}
   const t=ag?(HATA[hata]||"İnternet yok.")+(n?" "+n+" değişiklik telefonda bekliyor.":" Kullanmaya devam edebilirsin."):n?"Notion'a yazılıyor…":okunuyor?"Notion'dan bakılıyor…":S.z?"Notion ile eşit":"";if(d.dataset.t===t)continue;d.dataset.t=t;
   d.replaceChildren(...(t?[ic(ag?"cloud-off":"refresh-cw",18),el("span",{textContent:t})]:[]),...(ag?[el("button",{textContent:"Dene",onclick:()=>{hata="";bekDur=3000;clearTimeout(bekZ);akit();yenile()}})]:[]))}};
@@ -220,8 +232,8 @@ const ayarlar=()=>{const g=genel(),sg=(o,s,k)=>el("div",{cls:"sg"},...o.map(([x,
 
 // ---- ANAHTAR: the key is typed once on the phone and stays there
 const anahtar=()=>{const A=el("input",{cls:"inp",id:"an",type:"password",placeholder:"Notion anahtarı",autocomplete:"off",autocapitalize:"off",spellcheck:false,aria:{label:"Notion anahtarı"},onkeydown:e=>{if(e.key==="Enter")$("bagla").click()}}),m=el("p",{cls:"mes",style:"margin:12px 4px",aria:{role:"status"}});
-  $("kok").replaceChildren(ust("Listelerim",0),el("p",{style:"margin:4px 4px 18px;color:var(--mut);font-weight:400",textContent:"Notion anahtarını bir kere yapıştır. Yalnız bu telefonda saklanır ve yalnız Notion'a gönderilir."}),A,m);
-  nav(Object.assign(dg("key-round","Bağla",async()=>{const a=A.value.trim();if(!a){m.textContent="Önce anahtarı yapıştır.";return}$("bagla").disabled=true;m.textContent="Bağlanıyor…";try{await kopru.koy(a);S=BOS();navigator.storage?.persist?.().catch(()=>{});git("");yenile()}catch(e){m.textContent={izin:"Notion bu anahtarı kabul etmedi. Baştan kopyalayıp yeniden dene.",paylas:"Anahtar doğru ama listelerini göremiyor. Notion'da listelerinin durduğu sayfayı bu bağlantıya aç."}[e?.code]||"Notion'a ulaşılamadı. İnternetini kontrol et."}if($("bagla"))$("bagla").disabled=false},"d"),{id:"bagla"}))};
+  $("kok").replaceChildren(ust("Listelerim",0),el("p",{style:"margin:4px 4px 18px;color:var(--mut);font-weight:400",textContent:"Listelerim'in kendi Notion anahtarını bir kere yapıştır. Yalnız bu telefonda saklanır ve yalnız Notion'a gönderilir."}),A,m);
+  nav(Object.assign(dg("key-round","Bağla",async()=>{const a=A.value.trim();if(!a){m.textContent="Önce anahtarı yapıştır.";return}$("bagla").disabled=true;m.textContent="Bağlanıyor…";let son=Date.now()+3e5;for(;;)try{await kopru.koy(a);S=BOS();navigator.storage?.persist?.().catch(()=>{});git("");yenile();break}catch(e){if(e?.code==="paylas"){m.textContent=gorYazi(e.gor||[]);if(Date.now()<son&&m.isConnected){$("bagla").disabled=false;const t=anahtar.t={};await new Promise(o=>setTimeout(o,8000));if(t===anahtar.t&&m.isConnected&&A.value.trim()===a)continue;return}}else m.textContent={yetki:"Anahtar doğru ama okuma izni kapalı. Notion'da bağlantının Configuration sekmesinde okuma, güncelleme ve ekleme izinlerini aç.",izin:"Notion bu anahtarı kabul etmedi. Baştan kopyalayıp yeniden dene."}[e?.code]||"Notion'a ulaşılamadı. İnternetini kontrol et.";break}if($("bagla"))$("bagla").disabled=false},"d"),{id:"bagla"}))};
 
 
 let tosZ;const tosKapat=()=>{clearTimeout(tosZ);$("tos").hidden=true},tos=(t,d,is,ms=7000)=>{$("tos").replaceChildren(el("span",{textContent:t}));if(d)$("tos").append(el("button",{textContent:d,onclick:()=>{tosKapat();is()}}));$("tos").hidden=false;clearTimeout(tosZ);tosZ=setTimeout(tosKapat,ms)};

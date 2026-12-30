@@ -1,4 +1,4 @@
-const V="keyfim-2ad25d6401",R="keyfim-kapak",D=["./","uygulama.js","manifest.webmanifest","manrope.woff2","manrope-ext.woff2","simge-180.png","simge-192.png","simge-512.png"];
+const V="keyfim-f2b6d394d3",R="keyfim-kapak",D=["./","uygulama.js","manifest.webmanifest","manrope.woff2","manrope-ext.woff2","simge-180.png","simge-192.png","simge-512.png"];
 addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(D.map(u=>new Request(u,{cache:"reload"})))).then(()=>skipWaiting())));
 addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("keyfim-")&&x!==V&&x!==R).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 addEventListener("fetch",e=>{const q=e.request,u=new URL(q.url);if(q.method!=="GET")return;

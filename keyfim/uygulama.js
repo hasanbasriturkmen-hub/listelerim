@@ -232,7 +232,7 @@ const detay=()=>{const r=bul(acik),d=$("det");document.body.classList.toggle("ac
   if(r.tab==="u"){const b=araniyor.has(r.id);if(r.fiyat)g.append(bas("Ortalama fiyatı"),el("div",{cls:"bil"},el("strong",{cls:"fiy",textContent:para(r.fiyat)}),el("p",{cls:"dur"},r.fiyatT?gun(r.fiyatT)+" tarihinde bakıldı":"",https(r.kaynak)?el("a",{href:r.kaynak,target:"_blank",rel:"noopener",textContent:"Satış sayfası"}):null)));
     const kv=t=>t.split("\n").filter(Boolean).map(l=>{const m=/^([^:]{2,22}):\s*(.+)$/.exec(l);return el("p",{},m?el("b",{textContent:m[1]}):null,m?m[2]:l)});
     if(r.notalar)g.append(bas("Notaları"),el("div",{cls:"bil kv"},...kv(r.notalar)));if(r.ozel)g.append(bas("Özellikleri"),el("div",{cls:"bil kv"},...kv(r.ozel)));
-    if(!r.fiyat&&!r.ozel&&!r.notalar)g.append(el("p",{cls:"dur",textContent:"Fiyatı ve bilgileri henüz yok. Haftada bir, pazar sabahı kendiliğinden doldurulur."}))}
+    if(!r.fiyat&&!r.ozel&&!r.notalar)g.append(el("p",{cls:"dur",textContent:"Fiyatı ve bilgileri henüz yok. Yukarıdaki yenile tuşu doldurmayı başlatır."}))}
   const dl=r.tab==="u"?UD.map(x=>[x,x]):DUR.map(x=>[x[0],r.tur==="KİTAP"?["Sırada","Okuyorum","Okudum","Yarım bıraktım"][DUR.indexOf(x)]:["Sırada","İzliyorum","İzledim","Yarım bıraktım"][DUR.indexOf(x)]]).filter(x=>!(x[0]==="İZLENİYOR"&&/FİLM|BELGESEL/.test(r.tur)));
   g.append(bas("Durumu"),el("div",{cls:"sec"},...dl.map(([k,t])=>press(el("button",{textContent:t,onclick:()=>r.durum!==k&&yaz(r,durumYap(r,k),t+" olarak işaretlendi")}),r.durum===k))));
   const not=el("textarea",{id:"dNot",value:taslak??r.not,placeholder:r.tab==="u"?"Notunu yaz":"Yorumunu yaz"}),nb=el("button",{cls:"dug",textContent:"Yorumu kaydet",hidden:not.value.trim()===r.not,onclick:()=>{const x=not.value.trim();nb.hidden=true;not.blur();yaz(r,{not:x},"Kaydedildi")}});not.setAttribute("aria-label",r.tab==="u"?"Notun":"Yorumun");not.oninput=()=>nb.hidden=not.value.trim()===r.not;if(r.tab==="u")nb.textContent="Notu kaydet";
@@ -294,5 +294,29 @@ const basla=async d=>{if(d?.v){Object.assign(v,d.v);acik=d.acik||null}ciz();
     if(db)try{const[k,a]=await sure(Promise.all([db.collection("kapak").get(),db.doc("ayna/satirlar").get()]),8000);for(const s of k.docs)kapak[s.id]={...s.data()};if(a.exists&&!hazir){const j=JSON.parse(a.data().j);w=j.w;u=j.u;ciz()}}catch{}}
   yenile()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({v,acik}));hot?.ready?hot.ready(basla):basla(hot?.data);
+
+// Yenile tuşu: Notion'dan yeniden okur; boş ürün varsa Claude'daki "Keyfim ürünlerini doldur" görevini başlatır
+{const AN="keyfim-doldur",SON="keyfim-doldur-son",bos=()=>u.filter(r=>!r.fiyat&&!r.ozel&&!r.notalar);
+const oku1=k=>{try{return localStorage.getItem(k)||""}catch{return""}},yaz1=(k,d)=>{try{d?localStorage.setItem(k,d):localStorage.removeItem(k)}catch{}};
+const b=document.createElement("button");b.className="yuv";b.id="bYen";b.setAttribute("aria-label","Yenile");
+b.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>';
+$("bAra").before(b);
+const d=document.createElement("dialog");d.id="kAn";
+d.innerHTML='<form method="dialog"><h2>Doldurma anahtarı</h2><p>Boş ürünleri buradan doldurtmak için anahtarı bir kere yapıştır. Yalnız bu cihazda durur.</p><input type="password" autocomplete="off" placeholder="sk-ant-oat01-…"><button value="tamam" class="ana">Kaydet ve doldur</button><button value="yok">Şimdi değil</button></form>';
+document.body.append(d);
+let bekle=0;
+const izle=()=>{if(bekle)return;let n=0;bekle=setInterval(async()=>{await yenile();const kalan=bos().length;if(!kalan||++n>=14){clearInterval(bekle);bekle=0;tos(kalan?"Henüz dolmadı. Biraz sonra yenileye tekrar bas.":"Ürün bilgileri geldi.")}},45000)};
+const baslat=async()=>{
+  if(Date.now()-Number(oku1(SON))<600000){tos("Doldurma sürüyor, birkaç dakika bekle.");return izle()}
+  let s=0;try{s=(await fetch("/api/doldur",{method:"POST",headers:{Authorization:"Bearer "+oku1(AN)}})).status}catch{}
+  if(s===200){yaz1(SON,String(Date.now()));tos("Dolduruluyor. Birkaç dakika sürer, kendiliğinden yenilenecek.",null,null,8000);return izle()}
+  if(s===401||s===403){yaz1(AN,"");return tos("Doldurma anahtarı geçmedi. Yenileye basıp yeniden yapıştır.")}
+  tos(s===429?"Çok sık basıldı, biraz sonra dene.":"Doldurma başlatılamadı. Biraz sonra yeniden dene.")};
+d.addEventListener("close",()=>{const i=d.querySelector("input"),a=i.value.trim();i.value="";if(d.returnValue!=="tamam")return;if(!/^sk-ant-oat01-[\w-]+$/.test(a))return tos("Bu bir doldurma anahtarı değil.");yaz1(AN,a);yaz1(SON,"");baslat()});
+b.onclick=async()=>{if(b.disabled)return;b.disabled=true;b.classList.add("don");
+  try{await yenile();if(hata)return;if(!bos().length)return tos("Güncellendi.");if(!oku1(AN)){d.returnValue="";return d.showModal()}await baslat()}finally{b.disabled=false;b.classList.remove("don")}};
 }
+
+}
+
 if("serviceWorker"in navigator)navigator.serviceWorker.register("/keyfim/sw.js",{scope:"/keyfim/"}).catch(()=>{});

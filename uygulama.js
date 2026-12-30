@@ -117,8 +117,8 @@ const halka=(a,n,s,k)=>{const r=s/2-(s>50?4:3.5),u=2*Math.PI*r,ns="http://www.w3
 const ust=(ad,sol,...sag)=>el("div",{cls:"top"+(sol?"":" ana")},sol&&el("button",{cls:"o",onclick:()=>git(""),aria:{label:sol==="x"?"Vazgeç":"Geri"}},ic(sol,24)),el("h1",{textContent:ad}),...sag);
 const dg=(ik,ad,is,cls="")=>el("button",{cls:"b "+cls,onclick:is,aria:ad&&!/ q|^q/.test(cls)?{}:{label:ad}},ik&&ic(ik,21),!/(^| )q/.test(cls)&&ad);
 const nav=(...b)=>{b=b.filter(x=>x);$("nav").replaceChildren(...b);$("nav").hidden=!b.length};
-// the app opens on Hastane; the lists are the second tab. Only until the first touch, so nobody is moved while using it
-let ilk=true;const acilis=()=>{if(!ilk||E.ad!=="ana"||!ozel("hastane"))return false;ilk=false;history.replaceState(null,"","#hastane");yol();return true};
+// the app opens on the food menu of Hastane; the lists are the second tab. Only until the first touch, so nobody is moved while using it
+let ilk=true;const acilis=()=>{if(!ilk||E.ad!=="ana"||!ozel("hastane"))return false;ilk=false;history.replaceState(null,"",ozel("yemek")?"#yemek":"#hastane");yol();return true};
 addEventListener("pointerdown",()=>{ilk=false},true);
 const git=h=>{if(location.hash.slice(1)===h)yol();else location.hash=h||"ana"};
 const simge=(l,s=22)=>el("span",{cls:"x"},ic(l.ik,s));
@@ -130,7 +130,7 @@ const durumYaz=()=>{const n=S.k.length,ag=!!(navigator.onLine===false||hata);for
 const ciz=()=>{const g=genel(),R=document.documentElement;R.dataset.t=g.tema;document.body.classList.toggle("sol",g.yan==="sol");
   if(E.ad==="liste"&&!lis().some(l=>l.id===E.id)){if(S.a)E={ad:"ana",id:null}}
   if(acilis())return;
-  const y=scrollY,et=E.ad+(E.id||"");$("kok").removeAttribute("data-c");{const h=E.ad==="hastane"||E.ad==="yemek",t=!!ozel("hastane")&&(h||E.ad==="ana");document.body.classList.toggle("hs",h);document.body.classList.toggle("tb",t);$("tab").hidden=!t;if(t)$("tab").replaceChildren(...[["hastane","hospital","Hastane",h],["","list-checks","Listelerim",!h]].map(([y,i,ad,x])=>el("button",{aria:x?{current:"page"}:{},onclick:()=>git(y)},ic(i,20),ad)))}({ana,liste,hastane,yemek,yeni:yeniL,sirala,ayarlar,anahtar})[E.ad]();durumYaz();document.querySelector("meta[name=theme-color]").content=getComputedStyle(document.body).backgroundColor;scrollTo(0,ciz.e===et?y:0);ciz.e=et};
+  const y=scrollY,et=E.ad+(E.id||"");$("kok").removeAttribute("data-c");{const h=E.ad==="hastane"||E.ad==="yemek",t=!!ozel("hastane")&&(h||E.ad==="ana");document.body.classList.toggle("hs",h);document.body.classList.toggle("tb",t);$("tab").hidden=!t;if(t)$("tab").replaceChildren(...[[ozel("yemek")?"yemek":"hastane","hospital","Hastane",h],["","list-checks","Listelerim",!h]].map(([y,i,ad,x])=>el("button",{aria:x?{current:"page"}:{},onclick:()=>git(y)},ic(i,20),ad)))}({ana,liste,hastane,yemek,yeni:yeniL,sirala,ayarlar,anahtar})[E.ad]();durumYaz();document.querySelector("meta[name=theme-color]").content=getComputedStyle(document.body).backgroundColor;scrollTo(0,ciz.e===et?y:0);ciz.e=et};
 
 const klasorler=()=>{const s=genel().klasor.slice();for(const l of lis())if(l.kl&&!s.includes(l.kl))s.push(l.kl);return s};
 const kart=l=>{const[a,n]=kartSay(l);return el("button",{cls:"tl",onclick:()=>git(l.id),data:{c:l.c||"s",l:l.id}},el("span",{},simge(l),halka(a,n,48)),el("b",{textContent:l.ad}))};
@@ -211,7 +211,7 @@ const klasorForm=(k,l)=>{const[la,A]=girdi("Klasörün adı",k||""),mes=el("p",{
 // ---- HASTANE: an app of its own beside the lists. Everything it shows comes from two rows of the settings table (Veri.tur "hastane" and "yemek"); nothing of it is written here
 const ozel=t=>satirlar(S.a?.src).find(r=>r.p.Veri?.tur===t)?.p.Veri;let H={b:"",q:"",g:""};
 const norm=s=>s.toLocaleLowerCase("tr").replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-const katAd=k=>k==="Z"?"Zemin kat":k+". kat",hsUst=(ad,x)=>[ust(ad,0),el("div",{cls:"sg"},...[["hastane","Bölümler"],["yemek","Yemek"]].map(([h,t])=>el("button",{textContent:t,aria:{pressed:h===x},onclick:()=>{H.g="";git(h)}}))),durumU()];
+const katAd=k=>k==="Z"?"Zemin kat":k+". kat",hsUst=(ad,x)=>[ust(ad,0),el("div",{cls:"sg"},...[["yemek","Yemek"],["hastane","Bölümler"]].map(([h,t])=>el("button",{textContent:t,aria:{pressed:h===x},onclick:()=>{H.g="";git(h)}}))),durumU()];
 const hsYok=()=>{$("kok").replaceChildren(...hsUst("Hastane",E.ad),el("p",{cls:"bos",textContent:S.z?"Bu bölümün bilgisi henüz yok.":"Bilgiler geliyor…"}),durumK());nav()};
 const hastane=()=>{const d=ozel("hastane");if(!d)return hsYok();const B=Object.keys(d.bina);if(!B.includes(H.b))H.b=B[0];const L=B.flatMap(b=>d.bina[b].flatMap(([k,...y])=>y.flatMap((a,i)=>a.map(s=>{const[ad,x=""]=s.split("~");return{ad,b,k,i,n:norm(ad),x:norm(x)}}))));
   const rk=(e,b,k)=>{const c=d.renk?.[b]?.[k];if(c){e.style.setProperty("--k",c);e.style.setProperty("--kt","#fff")}return e},yan=i=>i?"sağ taraf ›":"‹ sol taraf";

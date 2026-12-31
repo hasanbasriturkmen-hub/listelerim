@@ -1,4 +1,4 @@
-const V="duzenim-b52a8b4b55",D=["./","kabuk.js","uygulama.bin","manifest.webmanifest","manrope.woff2","manrope-ext.woff2","kemer-180.png","kemer-192.png","kemer-512.png"];
+const V="duzenim-9e7b7bb505",D=["./","kabuk.js","uygulama.bin","manifest.webmanifest","manrope.woff2","manrope-ext.woff2","kemer-180.png","kemer-192.png","kemer-512.png"];
 addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(D.map(u=>new Request(u,{cache:"reload"})))).then(()=>skipWaiting())));
 addEventListener("activate",e=>e.waitUntil(caches.keys().then(async k=>{const o=k.filter(x=>x.startsWith("duzenim-")&&x!==V);await Promise.all(o.map(x=>caches.delete(x)));await clients.claim();
   // the first two versions still opened in a browser tab: a tab showing one of them is loaded again at once
